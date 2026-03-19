@@ -63,6 +63,7 @@ fn main() {
             diagnostics::test_channel,
             diagnostics::get_system_info,
             diagnostics::start_channel_login,
+            diagnostics::test_telegram_hitl,
             // 安装器
             installer::check_environment,
             installer::install_nodejs,

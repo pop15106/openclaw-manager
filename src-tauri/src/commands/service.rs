@@ -261,21 +261,9 @@ pub async fn get_logs(lines: Option<u32>) -> Result<Vec<String>, String> {
             continue;
         }
         
-        // 使用 tail 高效读取最后 N 行
-        match Command::new("tail")
-            .args(["-n", &n.to_string(), log_file])
-            .output()
-        {
-            Ok(output) if output.status.success() => {
-                let content = String::from_utf8_lossy(&output.stdout);
-                for line in content.lines() {
-                    let trimmed = line.trim();
-                    if !trimmed.is_empty() {
-                        all_lines.push(trimmed.to_string());
-                    }
-                }
-            }
-            _ => continue,
+        // 使用內建的 read_last_lines，避免依賴外部 tail 命令
+        if let Ok(lines) = crate::utils::file::read_last_lines(log_file, n as usize) {
+            all_lines.extend(lines);
         }
     }
     

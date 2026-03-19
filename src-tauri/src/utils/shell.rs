@@ -504,6 +504,11 @@ pub fn spawn_openclaw_gateway() -> io::Result<()> {
     
     info!("[Shell] 日志输出到: {} / {}", stdout_log_path, stderr_log_path);
     
+    // 设置工作目录为配置目录，避免模板路径解析偏移
+    let config_dir = platform::get_config_dir();
+    cmd.current_dir(&config_dir);
+    info!("[Shell] 设置工作目录: {}", config_dir);
+    
     if let Ok(stdout_file) = std::fs::OpenOptions::new()
         .create(true).append(true).open(&stdout_log_path)
     {

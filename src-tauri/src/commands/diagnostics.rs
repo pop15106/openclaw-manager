@@ -731,3 +731,72 @@ read -p "按回车键关闭..."
         _ => Err(format!("不支持 {} 的登录向导", channel_type)),
     }
 }
+#[command]
+pub async fn test_telegram_hitl() -> Result<String, String> {
+    info!("[Telegram測試] 開始測試 Telegram HITL 審配...");
+    
+    // 獲取當前工作目錄
+    let current_dir = std::env::current_dir().map_err(|e| format!("無法獲取工作目錄: {}", e))?;
+    
+    // 嘗試多種可能的路徑（專案根目錄 or src-tauri 目錄）
+    let mut root_dir = current_dir.clone();
+    if root_dir.ends_with("src-tauri") {
+        root_dir.pop();
+    }
+    
+    let env_path = root_dir.join(".env");
+    let script_path = root_dir.join("skills").join("cheese-dog").join("bridge").join("telegram_hitl.py");
+    
+    if !script_path.exists() {
+        return Err(format!("找不到測試腳本: {}", script_path.display()));
+    }
+
+    // 讀取 .env
+    let mut env_vars = std::collections::HashMap::new();
+    if env_path.exists() {
+        if let Ok(content) = std::fs::read_to_string(&env_path) {
+            for line in content.lines() {
+                let line = line.trim();
+                if line.is_empty() || line.starts_with('#') { continue; }
+                if let Some((key, value)) = line.split_once('=') {
+                    let key = key.trim();
+                    let value = value.trim().trim_matches('"').trim_matches('\'');
+                    env_vars.insert(key.to_string(), value.to_string());
+                }
+            }
+        }
+    }
+
+    let token = env_vars.get("TELEGRAM_BOT_TOKEN").ok_or("找不到 TELEGRAM_BOT_TOKEN")?;
+    let chat_id = env_vars.get("TELEGRAM_CHAT_ID").ok_or("找不到 TELEGRAM_CHAT_ID")?;
+    
+    info!("[Telegram測試] 執行腳本: {}", script_path.display());
+
+    // 執行 Python 腳本
+    let mut cmd = std::process::Command::new("python");
+    cmd.args([
+        script_path.to_str().unwrap(),
+        "🛠️ **OpenClaw Manager HITL 測試**\n\n這是一則來自 Manager 介面的測試請求，請點選下方按鈕驗證連動狀態。"
+    ]);
+    
+    // 注入環境變數
+    cmd.env("TELEGRAM_BOT_TOKEN", token);
+    cmd.env("TELEGRAM_CHAT_ID", chat_id);
+    
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+
+    let output = cmd.output().map_err(|e| format!("執行腳本失敗: {}", e))?;
+    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+
+    if output.status.success() {
+        Ok(stdout)
+    } else {
+        Err(format!("{}\n{}", stdout, stderr).trim().to_string())
+    }
+}

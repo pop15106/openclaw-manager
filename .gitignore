@@ -28,3 +28,25 @@ npm-debug.log*
 # Tauri
 src-tauri/target/
 src-tauri/Cargo.lock
+
+# AI agent & personal config files
+.agent/
+.claude/
+.claude_instructions.md
+.clinerules
+.clinerules.bak
+.codexrules
+.cursorrules
+.windsurfrules
+AGENTS.md
+user_rules.md
+
+# Personal tools & scripts
+generate_docx.cjs
+generate_pixiu_guide.cjs
+generate_pixiu_guide_v2.cjs
+pack-for-friend.ps1
+gh_repos.json
+claude-parity-skills-package/
+skills/
+docs/

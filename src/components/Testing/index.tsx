@@ -7,6 +7,8 @@ import {
   Play,
   Loader2,
   Stethoscope,
+  Send,
+  ShieldCheck,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { testingLogger } from '../../lib/logger';
@@ -21,6 +23,9 @@ interface DiagnosticResult {
 export function Testing() {
   const [diagnosticResults, setDiagnosticResults] = useState<DiagnosticResult[]>([]);
   const [loading, setLoading] = useState(false);
+  const [tgLoading, setTgLoading] = useState(false);
+  const [tgStatus, setTgStatus] = useState<'idle' | 'waiting' | 'success' | 'error'>('idle');
+  const [tgMessage, setTgMessage] = useState('');
 
   const runDiagnostics = async () => {
     testingLogger.action('运行系统诊断');
@@ -43,6 +48,38 @@ export function Testing() {
       }]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const testTelegramHitl = async () => {
+    testingLogger.action('测试 Telegram HITL');
+    setTgLoading(true);
+    setTgStatus('waiting');
+    setTgMessage('正在發送測試請求到 Telegram...');
+    
+    try {
+      const response = await invoke<string>('test_telegram_hitl');
+      const data = JSON.parse(response);
+      
+      if (data.status === 'approved') {
+        setTgStatus('success');
+        setTgMessage('測試成功！收到「核准 (Approved)」回傳。');
+        testingLogger.info('Telegram HITL 測試成功：已核准');
+      } else if (data.status === 'rejected') {
+        setTgStatus('error');
+        setTgMessage('測試結束：使用者「拒絕 (Rejected)」。');
+        testingLogger.warn('Telegram HITL 測試結束：已拒絕');
+      } else {
+        setTgStatus('error');
+        setTgMessage(`測試超時或狀態不詳：${data.status}`);
+        testingLogger.error('Telegram HITL 測試超時');
+      }
+    } catch (e) {
+      setTgStatus('error');
+      setTgMessage(String(e));
+      testingLogger.error('Telegram HITL 測試失敗', e);
+    } finally {
+      setTgLoading(false);
     }
   };
 
@@ -147,7 +184,84 @@ export function Testing() {
           )}
         </div>
 
-        {/* 说明 */}
+        {/* Telegram HITL 測試 */}
+        <div className="bg-dark-700 rounded-2xl p-6 border border-dark-500">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center">
+                <Send size={20} className="text-blue-400" />
+              </div>
+              <div>
+                <h3 className="text-lg font-semibold text-white">Telegram HITL 審批測試</h3>
+                <p className="text-xs text-gray-500">
+                  測試機器人發送審批訊息與接收點擊回傳的能力
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={testTelegramHitl}
+              disabled={tgLoading}
+              className={clsx(
+                "btn-primary flex items-center gap-2",
+                tgLoading && "opacity-50 cursor-not-allowed"
+              )}
+            >
+              {tgLoading ? (
+                <Loader2 size={16} className="animate-spin" />
+              ) : (
+                <Send size={16} />
+              )}
+              {tgLoading ? "等待審批中..." : "發送測試審批"}
+            </button>
+          </div>
+
+          {tgStatus !== 'idle' && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className={clsx(
+                'p-4 rounded-xl border flex items-start gap-3',
+                tgStatus === 'waiting' && 'bg-blue-500/10 border-blue-500/20',
+                tgStatus === 'success' && 'bg-green-500/10 border-green-500/20',
+                tgStatus === 'error' && 'bg-red-500/10 border-red-500/20'
+              )}
+            >
+              {tgStatus === 'waiting' && <Loader2 size={18} className="text-blue-400 mt-0.5 animate-spin flex-shrink-0" />}
+              {tgStatus === 'success' && <ShieldCheck size={18} className="text-green-400 mt-0.5 flex-shrink-0" />}
+              {tgStatus === 'error' && <XCircle size={18} className="text-red-400 mt-0.5 flex-shrink-0" />}
+              
+              <div className="flex-1 min-w-0">
+                <p className={clsx(
+                  'text-sm font-medium',
+                  tgStatus === 'waiting' && 'text-blue-400',
+                  tgStatus === 'success' && 'text-green-400',
+                  tgStatus === 'error' && 'text-red-400'
+                )}>
+                  {tgStatus === 'waiting' ? '發送中 / 等待手機操作' : 
+                   tgStatus === 'success' ? '測試通過' : '測試失敗/結束'}
+                </p>
+                <p className="text-xs text-gray-400 mt-1">{tgMessage}</p>
+                {tgStatus === 'waiting' && (
+                  <p className="text-xs text-amber-400 mt-2 bg-amber-400/10 p-2 rounded border border-amber-400/20">
+                    💡 **請檢查您的手機 Telegram**，並點擊訊息中的 Approve 按鈕。
+                  </p>
+                )}
+              </div>
+            </motion.div>
+          )}
+
+          {!tgLoading && tgStatus === 'idle' && (
+            <div className="text-sm text-gray-500 bg-dark-600/50 p-4 rounded-xl border border-dark-500 border-dashed">
+              <p>點擊按鈕後，系統會透過機器人傳送一則帶有 Approve/Reject 按鈕的訊息到您的 Telegram。這可以用來驗證：</p>
+              <ul className="mt-2 space-y-1 ml-4 list-disc text-xs">
+                <li>Bot Token 是否正確</li>
+                <li>Chat ID 是否能接收訊息</li>
+                <li>Manager 是否能正確監聽您的點擊動作</li>
+              </ul>
+            </div>
+          )}
+        </div>
+
         <div className="bg-dark-700/50 rounded-xl p-4 border border-dark-500">
           <h4 className="text-sm font-medium text-gray-400 mb-2">诊断说明</h4>
           <ul className="text-sm text-gray-500 space-y-1">
